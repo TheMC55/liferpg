@@ -14,3 +14,16 @@ self.addEventListener('fetch', e => {
   e.waitUntil(net.catch(() => {}));
 });
 self.addEventListener('notificationclick', e => { e.notification.close(); e.waitUntil(clients.matchAll({ type: 'window' }).then(cl => { for (const c of cl) if ('focus' in c) return c.focus(); if (clients.openWindow) return clients.openWindow('./'); })); });
+/* Pausentimer: laeuft hier weiter, auch wenn Chrome die App im Hintergrund schlafen legt (bis rund 5 Minuten) */
+let job = null;
+const stopJob = () => { if (job) { clearTimeout(job.t); job.done(); job = null; } };
+self.addEventListener('message', e => {
+  const m = e.data || {};
+  if (m.type === 'rest-cancel') return stopJob();
+  if (m.type !== 'rest') return;
+  stopJob();
+  e.waitUntil(new Promise(done => {
+    const t = setTimeout(() => { job = null; self.registration.showNotification(m.title, m.opts).then(done, done); }, Math.max(0, m.endsAt - Date.now()));
+    job = { t, done };
+  }));
+});
